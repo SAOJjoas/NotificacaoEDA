@@ -1,42 +1,39 @@
 package aplicacao;
 
-import java.math.BigDecimal;
+import com.rabbitmq.client.Connection;
 
-import bus.EventBus;
 import consumidores.AuditLogger;
+import consumidores.DeadLetterMonitor;
 import consumidores.EmailNotifier;
 import consumidores.FlakyNotifier;
 import consumidores.PushNotifier;
-import eventos.PedidoRealizado;
+import mq.RabbitConnection;
+import mq.Topologia;
 
-/**
- * Monta a aplicação ("composition root"): cria o barramento, registra os
- * consumidores e dispara as ações de negócio.
- */
 public class Main {
 
     public static void main(String[] args) throws Exception {
-        // 1. O barramento (nosso "broker")
-        EventBus bus = new EventBus();
+        // 1. Conecta ao broker na nuvem (CloudAMQP)
+        Connection conn = RabbitConnection.create();
 
-        // 2. Consumidores se inscrevem nos eventos que lhes interessam
-        new EmailNotifier(bus);
-        new PushNotifier(bus);
-        new AuditLogger(bus);
-        new FlakyNotifier(bus); // falha 2x de propósito: observe o retry!
+        // 2. Garante a topologia (exchanges + DLQ) no broker
+        Topologia.configurar(conn.createChannel());
 
-        // 3. Produtores publicam eventos, sem saber quem escuta
-        CadastroService cadastro = new CadastroService(bus);
+        // 3. Consumidores declaram suas filas/bindings e começam a escutar.
+        //    Cada um roda nas threads do cliente Rabbit — não precisamos de pool!
+        new EmailNotifier(conn);
+        new PushNotifier(conn);
+        new AuditLogger(conn);
+        new FlakyNotifier(conn);   // tudo que ele pegar vai para a DLQ
+        new DeadLetterMonitor(conn);
+
+        // 4. Produtores publicam
+        CadastroService cadastro = new CadastroService(conn);
         cadastro.cadastrarUsuario("Ana", "ana@example.com");
+        cadastro.realizarPedido("PED-001", "usr-123", "149.90");
 
-        // Outro fluxo, outro tópico — o mesmo barramento
-        bus.publish(new PedidoRealizado("PED-001", "usr-123",
-                new BigDecimal("149.90")));
-
-        // 4. Dá tempo dos consumidores assíncronos terminarem e encerra
-        Thread.sleep(6000);
-        bus.shutdown();
-
-        System.out.println("Mensagens na DLQ: " + bus.getDlq().size());
+        // 5. As entregas são assíncronas: espera para observar
+        Thread.sleep(30_000);
+        conn.close();
     }
 }

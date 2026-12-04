@@ -1,18 +1,23 @@
 package consumidores;
 
-import bus.EventBus;
+import java.io.IOException;
+import com.rabbitmq.client.Connection;
+import com.rabbitmq.client.Delivery;
 import eventos.PedidoRealizado;
 
-/**
- * Consumidor de push. Escuta apenas PedidoRealizado.
- * Demonstra que consumidores diferentes vivem em fluxos diferentes.
- */
-public class PushNotifier {
+public class PushNotifier extends ConsumidorBase {
 
-    public PushNotifier(EventBus bus) {
-        bus.subscribe(PedidoRealizado.class, event ->
-            System.out.println("[PUSH] Pedido " + event.getPedidoId()
-                    + " confirmado! Valor: R$ " + event.getValorTotal()
-                    + " | Usuário: " + event.getUsuarioId()));
+    public PushNotifier(Connection conn) throws IOException {
+        super(conn, "q.push",
+              new String[] { PedidoRealizado.TOPIC },
+              true);
+    }
+
+    @Override
+    protected void processar(Delivery delivery) throws Exception {
+        PedidoRealizado e = GSON.fromJson(corpo(delivery), PedidoRealizado.class);
+        System.out.println("[PUSH] Pedido " + e.getPedidoId()
+                + " confirmado! Valor: R$ " + e.getValorTotal()
+                + " | Usuário: " + e.getUsuarioId());
     }
 }

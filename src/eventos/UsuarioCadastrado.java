@@ -1,13 +1,24 @@
 package eventos;
 
-public class UsuarioCadastrado extends Event {
+import com.google.gson.Gson;
 
-    // Constante de tópico: pode ser lida SEM criar instância
-    public static final String TOPIC = "usuario.cadastrado";
+/**
+ * Evento de domínio como POJO. Viaja como JSON pela rede.
+ * Envelope (id, timestamp, persistência) NÃO vai no payload:
+ * mora nas propriedades AMQP da mensagem (ver CadastroService).
+ */
+public class UsuarioCadastrado {
 
-    private final String usuarioId;
-    private final String email;
-    private final String nome;
+    public static final String TOPIC = "usuario.cadastrado"; // vira routing key
+
+    private static final Gson GSON = new Gson();
+
+    private String usuarioId;
+    private String email;
+    private String nome;
+
+    /** Construtor vazio exigido pelo Gson para deserializar. */
+    public UsuarioCadastrado() { }
 
     public UsuarioCadastrado(String usuarioId, String email, String nome) {
         this.usuarioId = usuarioId;
@@ -15,9 +26,10 @@ public class UsuarioCadastrado extends Event {
         this.nome = nome;
     }
 
-    @Override
-    public String topic() {
-        return TOPIC; // reaproveita a constante
+    public String toJson() { return GSON.toJson(this); }
+
+    public static UsuarioCadastrado fromJson(String json) {
+        return GSON.fromJson(json, UsuarioCadastrado.class);
     }
 
     public String getUsuarioId() { return usuarioId; }

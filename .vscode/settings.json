@@ -2,6 +2,10 @@
     "java.project.sourcePaths": ["src"],
     "java.project.outputPath": "bin",
     "java.project.referencedLibraries": [
-        "lib/**/*.jar"
+        "lib/**/*.jar",
+        "c:\\Users\\joas_schmidt.EDU_FIESC\\Downloads\\slf4j-simple-1.7.36.jar",
+        "c:\\Users\\joas_schmidt.EDU_FIESC\\Downloads\\slf4j-api-1.7.36.jar",
+        "c:\\Users\\joas_schmidt.EDU_FIESC\\Downloads\\gson-2.10.1.jar",
+        "c:\\Users\\joas_schmidt.EDU_FIESC\\Downloads\\amqp-client-5.20.0.jar"
     ]
 }

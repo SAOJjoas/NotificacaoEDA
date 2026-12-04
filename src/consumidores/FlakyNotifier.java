@@ -1,24 +1,31 @@
 package consumidores;
 
-import bus.EventBus;
-import eventos.UsuarioCadastrado;
+import java.io.IOException;
+import com.rabbitmq.client.Connection;
+import com.rabbitmq.client.Delivery;
 
 /**
- * Consumidor que falha DE PROPÓSITO nas duas primeiras tentativas,
- * para você observar o retry com backoff e o eventual sucesso.
+ * Sempre falha -> toda mensagem vai imediatamente para a DLQ.
+ *
+ * 📖 Diferença importante do nosso EventBus v1: o RabbitMQ NÃO tem
+ * retry nativo com backoff. basicNack(requeue=false) mata na hora;
+ * requeue=true reentregaria infinitamente (sem contagem!). Em produção,
+ * retry no RabbitMQ = fila intermediária com TTL ou retry no app.
  */
-public class FlakyNotifier {
+public class FlakyNotifier extends ConsumidorBase {
 
     private int tentativas = 0;
 
-    public FlakyNotifier(EventBus bus) {
-        bus.subscribe(UsuarioCadastrado.class, event -> {
-            tentativas++;
-            if (tentativas < 3) {
-                // simula provedor de e-mail fora do ar
-                throw new RuntimeException("Servidor de e-mail indisponível!");
-            }
-            System.out.println("[FLAKY] E-mail enviado na tentativa " + tentativas);
-        });
+    public FlakyNotifier(Connection conn) throws IOException {
+        super(conn, "q.flaky",
+              new String[] { "usuario.cadastrado" },
+              true);
+    }
+
+    @Override
+    protected void processar(Delivery delivery) throws Exception {
+        tentativas++;
+        throw new RuntimeException(
+                "Servidor de e-mail indisponível! (tentativa " + tentativas + ")");
     }
 }

@@ -1,24 +1,26 @@
 package consumidores;
 
-import bus.EventBus;
-import eventos.Event;
-import eventos.PedidoRealizado;
-import eventos.UsuarioCadastrado;
+import java.io.IOException;
+import com.rabbitmq.client.Connection;
+import com.rabbitmq.client.Delivery;
 
 /**
- * Consumidor "abanico": escuta VÁRIOS tópicos para registrar auditoria.
- * Os produtores não precisam saber que ele existe — ele apareceu/de saparece
- * sem mudar uma linha em nenhum outro código.
+ * Auditoria usando CURINGAS de roteamento — sem deserializar nada!
+ * "usuario.*" + "pedido.#" pegam tudo. O envelope AMQP
+ * (routing key, messageId) já basta para auditar.
  */
-public class AuditLogger {
+public class AuditLogger extends ConsumidorBase {
 
-    public AuditLogger(EventBus bus) {
-        bus.subscribe(UsuarioCadastrado.class, e -> log(e, "Usuário cadastrado"));
-        bus.subscribe(PedidoRealizado.class,   e -> log(e, "Pedido realizado"));
+    public AuditLogger(Connection conn) throws IOException {
+        super(conn, "q.audit",
+              new String[] { "usuario.*", "pedido.#" },
+              false); // sem DLX: auditoria que falha, paciência
     }
 
-    private void log(Event e, String descricao) {
-        System.out.println("[AUDIT] " + e.getOccurredAt() + " | "
-                + e.getId() + " | " + descricao);
+    @Override
+    protected void processar(Delivery delivery) throws Exception {
+        System.out.println("[AUDIT] " + delivery.getEnvelope().getRoutingKey()
+                + " | msg " + delivery.getProperties().getMessageId()
+                + " | " + corpo(delivery));
     }
 }
